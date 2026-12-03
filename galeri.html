@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Parkinsans:wght@400..800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <title>Galeri Digicam</title>
+</head>
+<body>
+    <nav>
+        <a href="index.html">Beranda</a>
+        <a href="index.html#tentang">Tentang</a>
+        <a href="galeri.html" class="aktif">Galeri</a>
+        <a href="index.html#kontak">Kontak</a>
+    </nav>
+
+    <header>
+        <h1>MYDIGI</h1>
+        <p>Klik fotonya buat lihat lebih besar.</p>
+    </header>
+
+    <section class="alat">
+        <button class="tombol" id="tombolPilih" type="button"> Tambah foto</button>
+        <small>Bisa pilih banyak foto sekaligus, tanpa batas. Fotonya tersimpan di browser ini.</small>
+        <input type="file" id="inputBanyak" accept="image/*" multiple hidden>
+        <input type="file" id="inputSatu" accept="image/*" hidden>
+    </section>
+
+    <main class="dinding" id="dinding"></main>
+
+    <!-- Kotak foto besar -->
+    <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Foto besar">
+        <button class="lb-tombol lb-tutup" id="lbTutup" type="button" aria-label="Tutup">✕</button>
+        <button class="lb-tombol lb-prev" id="lbPrev" type="button" aria-label="Foto sebelumnya">‹</button>
+        <button class="lb-tombol lb-next" id="lbNext" type="button" aria-label="Foto berikutnya">›</button>
+        <figure class="lb-kartu">
+            <div class="lb-foto">
+                <img id="lbFoto" alt="">
+                <span class="lb-tanggal bisa-edit" id="lbTanggal" contenteditable="true" spellcheck="false" data-ph="tanggal" title="Klik untuk ubah tanggal"></span>
+            </div>
+            <figcaption class="lb-teks">
+                <div><strong id="lbJudul" class="bisa-edit" contenteditable="true" spellcheck="false" data-ph="Judul foto" title="Klik untuk ubah judul"></strong><br><span id="lbLokasi" class="bisa-edit" contenteditable="true" spellcheck="false" data-ph="Lokasi" title="Klik untuk ubah lokasi"></span></div>
+                <span class="lb-hitung" id="lbHitung"></span>
+            </figcaption>
+            <div class="lb-bawah">
+                <p class="lb-hint"> Klik judul, lokasi, atau tanggal untuk mengubahnya</p>
+                <div class="lb-aksi">
+                    <button class="tombol tombol-kecil" id="lbGanti" type="button"> Ganti</button>
+                    <button class="tombol tombol-kecil tombol-bahaya" id="lbHapus" type="button"> Hapus</button>
+                </div>
+            </div>
+        </figure>
+    </div>
+
+    <footer id="kontak">
+        <p>Hubungi saya: nabilanovitarahma@gmail.com</p>
+    </footer>
+
+    <script>
+    // ===== Foto bawaan (boleh diedit / dikosongkan) =====
+    // Kalau kamu taruh file di folder "foto", foto ini langsung tampil.
+    // Foto lain bisa ditambah lewat tombol "Tambah foto" di halaman.
+    const DEFAULT = [
+        { id: "slot0", src: "foto/foto1.jpg", judul: "Judul foto 1", lokasi: "Lokasi 1", tanggal: "'26 12 03" },
+        { id: "slot1", src: "foto/foto2.jpg", judul: "Judul foto 2", lokasi: "Lokasi 2", tanggal: "'26 12 03" },
+        { id: "slot2", src: "foto/foto3.jpg", judul: "Judul foto 3", lokasi: "Lokasi 3", tanggal: "'26 12 03" },
+        { id: "slot3", src: "foto/foto4.jpg", judul: "Judul foto 4", lokasi: "Lokasi 4", tanggal: "'26 12 03" },
+        { id: "slot4", src: "foto/foto5.jpg", judul: "Judul foto 5", lokasi: "Lokasi 5", tanggal: "'26 12 03" }
+    ];
+    // ====================================================
+
+    const KUNCI = "galeriData2";
+    const KUNCI_LAMA = "galeriTeks";
+    const kemiringan = [-4, 3, -2, 4, -3, 2];
+
+    const dinding = document.getElementById("dinding");
+    const lightbox = document.getElementById("lightbox");
+    const lbFoto = document.getElementById("lbFoto");
+    const inputBanyak = document.getElementById("inputBanyak");
+    const inputSatu = document.getElementById("inputSatu");
+    const items = [];            // semua foto di halaman
+    let aktif = 0;               // foto yang sedang dibuka di lightbox
+    let slotTujuan = null;       // foto yang mau diganti
+    let terakhirFokus = null;
+    let nomorKartu = 0;
+
+    // ---------- Penyimpanan teks (localStorage) ----------
+    function muatDaftar() {
+        try {
+            const mentah = localStorage.getItem(KUNCI);
+            if (mentah) {
+                return JSON.parse(mentah).map((d) => {
+                    const bawaan = DEFAULT.find((x) => x.id === d.id) || {};
+                    return { judul: "", lokasi: "", tanggal: "", ...bawaan, ...d, src: d.src || bawaan.src || "" };
+                });
+            }
+        } catch (err) {}
+        // pertama kali (atau dari versi lama): pakai daftar bawaan
+        const daftar = DEFAULT.map((d) => ({ ...d }));
+        try {
+            JSON.parse(localStorage.getItem(KUNCI_LAMA) || "[]")
+                .forEach((t, i) => { if (daftar[i] && t) Object.assign(daftar[i], t); });
+        } catch (err) {}
+        return daftar;
+    }
+
+    function simpanDaftar() {
+        try {
+            localStorage.setItem(KUNCI, JSON.stringify(items.map((it) => ({
+                id: it.data.id,
+                judul: it.data.judul,
+                lokasi: it.data.lokasi,
+                tanggal: it.data.tanggal,
+                src: it.adaBlob ? "" : it.data.src
+            }))));
+        } catch (err) {}
+    }
+
+    // ---------- Penyimpanan foto (IndexedDB) ----------
+    let dbJanji = null;
+    function bukaDB() {
+        if (!dbJanji) {
+            dbJanji = new Promise((ok, gagal) => {
+                const r = indexedDB.open("galeriFoto", 1);
+                r.onupgradeneeded = () => r.result.createObjectStore("foto");
+                r.onsuccess = () => ok(r.result);
+                r.onerror = () => gagal(r.error);
+            });
+        }
+        return dbJanji;
+    }
+    function dbJalankan(mode, fn) {
+        return bukaDB().then((db) => new Promise((ok, gagal) => {
+            const tx = db.transaction("foto", mode);
+            const q = fn(tx.objectStore("foto"));
+            tx.oncomplete = () => ok(q && q.result);
+            tx.onerror = () => gagal(tx.error);
+        }));
+    }
+    const simpanBlob = (id, file) => dbJalankan("readwrite", (st) => st.put(file, id)).catch(() => {});
+    const hapusBlob = (id) => dbJalankan("readwrite", (st) => st.delete(id)).catch(() => {});
+    const ambilBlob = (id) => dbJalankan("readonly", (st) => st.get(id));
+
+    // ---------- Kartu polaroid ----------
+    const ada = (i) => !!items[i] && !items[i].el.classList.contains("kosong");
+
+    function buatKartu(data) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "polaroid kosong";
+        b.style.setProperty("--r", kemiringan[nomorKartu++ % kemiringan.length] + "deg");
+        b.setAttribute("aria-label", "Buka foto: " + data.judul);
+
+        const bingkai = document.createElement("div");
+        bingkai.className = "bingkai";
+        const img = document.createElement("img");
+        img.alt = data.judul;
+        const kosong = document.createElement("span");
+        kosong.className = "kosong-teks";
+        kosong.textContent = "📷 Klik untuk pilih foto";
+        bingkai.append(img, kosong);
+
+        const tulisan = document.createElement("div");
+        tulisan.className = "tulisan";
+        const judulEl = document.createElement("span");
+        judulEl.textContent = data.judul;
+        const lokasiEl = document.createElement("small");
+        lokasiEl.textContent = data.lokasi;
+        tulisan.append(judulEl, lokasiEl);
+
+        b.append(bingkai, tulisan);
+        dinding.insertBefore(b, tileTambah);
+
+        const item = { data, el: b, img, judulEl, lokasiEl, adaBlob: false, urlBlob: null };
+        items.push(item);
+
+        img.onload = () => b.classList.remove("kosong");
+        img.onerror = () => b.classList.add("kosong");
+        if (data.src) img.src = data.src;
+
+        b.addEventListener("click", () => {
+            if (b.classList.contains("kosong")) {
+                slotTujuan = item;
+                inputSatu.click();
+            } else {
+                buka(items.indexOf(item), b);
+            }
+        });
+        return item;
+    }
+
+    // kotak "+ Tambah foto" di ujung dinding
+    const tileTambah = document.createElement("button");
+    tileTambah.type = "button";
+    tileTambah.className = "polaroid tambah";
+    tileTambah.setAttribute("aria-label", "Tambah foto");
+    tileTambah.innerHTML = '<span class="plus">+</span><span>Tambah foto</span>';
+    tileTambah.addEventListener("click", () => inputBanyak.click());
+    dinding.append(tileTambah);
+
+    // ---------- Memasang foto ----------
+    function pasangUrl(item, url) {
+        if (item.urlBlob) URL.revokeObjectURL(item.urlBlob);
+        item.urlBlob = url;
+        item.adaBlob = true;
+        item.data.src = url;
+        item.img.src = url;
+        if (lightbox.classList.contains("buka") && items[aktif] === item) lbFoto.src = url;
+    }
+
+    function isiFile(item, file) {
+        pasangUrl(item, URL.createObjectURL(file));
+        simpanBlob(item.data.id, file);
+        simpanDaftar();
+    }
+
+    function formatTanggal(ms) {
+        const d = new Date(ms || Date.now());
+        const p = (n) => String(n).padStart(2, "0");
+        return "'" + String(d.getFullYear()).slice(2) + " " + p(d.getMonth() + 1) + " " + p(d.getDate());
+    }
+    function judulDariFile(file) {
+        return file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim().slice(0, 40) || "Foto baru";
+    }
+
+    function tambahFoto(daftarFile) {
+        const gambar = [...daftarFile].filter((f) => f.type.startsWith("image/"));
+        const terpakai = new Set();
+        gambar.forEach((file) => {
+            // isi kotak kosong dulu, kalau habis baru buat kotak baru
+            let target = items.find((it) => it.el.classList.contains("kosong") && !terpakai.has(it));
+            if (target) {
+                if (/^Judul foto \d+$/.test(target.data.judul)) {   // ganti teks contoh bawaan
+                    target.data.judul = judulDariFile(file);
+                    target.data.lokasi = "";
+                    target.data.tanggal = formatTanggal(file.lastModified);
+                    target.judulEl.textContent = target.data.judul;
+                    target.lokasiEl.textContent = "";
+                    target.el.setAttribute("aria-label", "Buka foto: " + target.data.judul);
+                }
+            } else {
+                target = buatKartu({
+                    id: "f" + Date.now() + Math.random().toString(36).slice(2, 7),
+                    src: "",
+                    judul: judulDariFile(file),
+                    lokasi: "",
+                    tanggal: formatTanggal(file.lastModified)
+                });
+            }
+            terpakai.add(target);
+            isiFile(target, file);
+        });
+    }
+
+    document.getElementById("tombolPilih").addEventListener("click", () => inputBanyak.click());
+    inputBanyak.addEventListener("change", (e) => { tambahFoto(e.target.files); e.target.value = ""; });
+    inputSatu.addEventListener("change", (e) => {
+        const file = e.target.files[0];
+        if (file && file.type.startsWith("image/") && slotTujuan) isiFile(slotTujuan, file);
+        e.target.value = "";
+    });
+
+    // ---------- Lightbox ----------
+    function tampil(i) {
+        aktif = i;
+        const f = items[i].data;
+        lbFoto.src = f.src;
+        lbFoto.alt = f.judul;
+        document.getElementById("lbJudul").textContent = f.judul;
+        document.getElementById("lbLokasi").textContent = f.lokasi;
+        document.getElementById("lbTanggal").textContent = f.tanggal;
+        document.getElementById("lbHitung").textContent = (i + 1) + " / " + items.length;
+    }
+
+    function buka(i, pemicu) {
+        terakhirFokus = pemicu;
+        tampil(i);
+        lightbox.classList.add("buka");
+        document.body.style.overflow = "hidden";
+        document.getElementById("lbTutup").focus();
+    }
+
+    function tutup() {
+        lightbox.classList.remove("buka");
+        document.body.style.overflow = "";
+        if (terakhirFokus && terakhirFokus.isConnected) terakhirFokus.focus();
+    }
+
+    function pindah(arah) {
+        let i = aktif;
+        for (let n = 0; n < items.length; n++) {
+            i = (i + arah + items.length) % items.length;
+            if (ada(i)) { tampil(i); return; }
+        }
+    }
+
+    function hapusAktif() {
+        const item = items[aktif];
+        if (!item || !confirm("Hapus foto ini dari galeri?")) return;
+        if (item.urlBlob) URL.revokeObjectURL(item.urlBlob);
+        hapusBlob(item.data.id);
+        item.el.remove();
+        items.splice(aktif, 1);
+        simpanDaftar();
+        if (!items.some((_, i) => ada(i))) { tutup(); return; }
+        aktif = Math.min(aktif, items.length - 1);
+        if (ada(aktif)) tampil(aktif); else pindah(1);
+    }
+
+    // Ubah judul / lokasi / tanggal langsung di kotak foto besar
+    [["lbJudul", "judul"], ["lbLokasi", "lokasi"], ["lbTanggal", "tanggal"]].forEach(([id, kunci]) => {
+        const el = document.getElementById(id);
+        el.addEventListener("input", () => {
+            const item = items[aktif];
+            const teks = el.textContent;
+            item.data[kunci] = teks;
+            if (kunci === "judul") {
+                item.judulEl.textContent = teks;
+                item.el.setAttribute("aria-label", "Buka foto: " + teks);
+                lbFoto.alt = teks;
+            }
+            if (kunci === "lokasi") item.lokasiEl.textContent = teks;
+            simpanDaftar();
+        });
+        el.addEventListener("keydown", (e) => {
+            if (e.key === "Enter") { e.preventDefault(); el.blur(); }
+        });
+        el.addEventListener("paste", (e) => {
+            e.preventDefault();
+            const teks = (e.clipboardData.getData("text") || "").replace(/\s+/g, " ");
+            document.execCommand("insertText", false, teks);
+        });
+    });
+
+    document.getElementById("lbGanti").addEventListener("click", () => {
+        slotTujuan = items[aktif];
+        inputSatu.click();
+    });
+    document.getElementById("lbHapus").addEventListener("click", hapusAktif);
+    document.getElementById("lbTutup").addEventListener("click", tutup);
+    document.getElementById("lbPrev").addEventListener("click", () => pindah(-1));
+    document.getElementById("lbNext").addEventListener("click", () => pindah(1));
+    lightbox.addEventListener("click", (e) => { if (e.target === lightbox) tutup(); });
+
+    document.addEventListener("keydown", (e) => {
+        if (!lightbox.classList.contains("buka")) return;
+        if (e.target.isContentEditable) {          // sedang mengetik: jangan pindah foto
+            if (e.key === "Escape") e.target.blur();
+            return;
+        }
+        if (e.key === "Escape") tutup();
+        if (e.key === "ArrowLeft") pindah(-1);
+        if (e.key === "ArrowRight") pindah(1);
+    });
+
+    // Geser jari di HP
+    let awalX = 0;
+    lightbox.addEventListener("touchstart", (e) => { awalX = e.touches[0].clientX; }, { passive: true });
+    lightbox.addEventListener("touchend", (e) => {
+        const selisih = e.changedTouches[0].clientX - awalX;
+        if (Math.abs(selisih) > 50) pindah(selisih > 0 ? -1 : 1);
+    }, { passive: true });
+
+    // ---------- Mulai ----------
+    muatDaftar().forEach(buatKartu);
+    items.forEach((item) => {
+        ambilBlob(item.data.id)
+            .then((blob) => { if (blob) pasangUrl(item, URL.createObjectURL(blob)); })
+            .catch(() => {});
+    });
+    </script>
+</body>
+</html>
