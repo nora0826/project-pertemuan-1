@@ -18,12 +18,12 @@
 
     <header>
         <h1>MYDIGI</h1>
-        <p>Klik fotonya buat lihat lebih besar.</p>
+        <p>Capture Moment</p>
     </header>
 
     <section class="alat">
-        <button class="tombol" id="tombolPilih" type="button"> Tambah foto</button>
-        <small>Bisa pilih banyak foto sekaligus, tanpa batas. Fotonya tersimpan di browser ini.</small>
+        <button class="tombol" id="tombolPilih" type="button">📷 Tambah foto</button>
+        <small>Hasil potret by sony dsc w730</small>
         <input type="file" id="inputBanyak" accept="image/*" multiple hidden>
         <input type="file" id="inputSatu" accept="image/*" hidden>
     </section>
@@ -44,11 +44,15 @@
                 <div><strong id="lbJudul" class="bisa-edit" contenteditable="true" spellcheck="false" data-ph="Judul foto" title="Klik untuk ubah judul"></strong><br><span id="lbLokasi" class="bisa-edit" contenteditable="true" spellcheck="false" data-ph="Lokasi" title="Klik untuk ubah lokasi"></span></div>
                 <span class="lb-hitung" id="lbHitung"></span>
             </figcaption>
+            
+            <!-- Kolom keterangan ini sempat terhapus di kodemu, sekarang dibalikin -->
+            <textarea class="lb-ket" id="lbKet" rows="2" maxlength="500" spellcheck="false" placeholder="Tambah keterangan / cerita di balik foto ini..."></textarea>
+            
             <div class="lb-bawah">
-                <p class="lb-hint"> Klik judul, lokasi, atau tanggal untuk mengubahnya</p>
+                <p class="lb-hint">Klik judul, lokasi, atau tanggal untuk mengubahnya</p>
                 <div class="lb-aksi">
-                    <button class="tombol tombol-kecil" id="lbGanti" type="button"> Ganti</button>
-                    <button class="tombol tombol-kecil tombol-bahaya" id="lbHapus" type="button"> Hapus</button>
+                    <button class="tombol tombol-kecil" id="lbGanti" type="button">Ganti</button>
+                    <button class="tombol tombol-kecil tombol-bahaya" id="lbHapus" type="button">Hapus</button>
                 </div>
             </div>
         </figure>
@@ -59,19 +63,18 @@
     </footer>
 
     <script>
-    // ===== Foto bawaan (boleh diedit / dikosongkan) =====
-    // Kalau kamu taruh file di folder "foto", foto ini langsung tampil.
-    // Foto lain bisa ditambah lewat tombol "Tambah foto" di halaman.
+    // ===== 6 FOTO BAWAAN DARI FOLDER IMAGE =====
     const DEFAULT = [
-        { id: "slot0", src: "foto/foto1.jpg", judul: "Judul foto 1", lokasi: "Lokasi 1", tanggal: "'26 12 03" },
-        { id: "slot1", src: "foto/foto2.jpg", judul: "Judul foto 2", lokasi: "Lokasi 2", tanggal: "'26 12 03" },
-        { id: "slot2", src: "foto/foto3.jpg", judul: "Judul foto 3", lokasi: "Lokasi 3", tanggal: "'26 12 03" },
-        { id: "slot3", src: "foto/foto4.jpg", judul: "Judul foto 4", lokasi: "Lokasi 4", tanggal: "'26 12 03" },
-        { id: "slot4", src: "foto/foto5.jpg", judul: "Judul foto 5", lokasi: "Lokasi 5", tanggal: "'26 12 03" }
+        { id: "slot0", src: "image/istiqlal.jpg", judul: "istiqlal mosqe", lokasi: "Jakarta Pusat", tanggal: "'26 12 03", keterangan: "semasa libur semester 4" },
+        { id: "slot1", src: "image/bps.jpg", judul: "bps", lokasi: "Jakarta Pusat", tanggal: "'26 12 03", keterangan: "hunting waktu ilc 2026" },
+        { id: "slot2", src: "image/fish.jpg", judul: "Landscape fish", lokasi: "Tebet Jakarta Selatan", tanggal: "'26 12 03", keterangan: "foto studio in landscape" },
+        { id: "slot3", src: "image/gedung.jpg", judul: "Gedung", lokasi: "Jakarta Pusat", tanggal: "'26 12 03", keterangan: "waktu ilc 2026" },
+        { id: "slot4", src: "image/istora.jpg", judul: "istora senayan", lokasi: "GBK", tanggal: "'26 12 03", keterangan: "first time nonton di istora senayan pengalaman yang seru" },
+        { id: "slot5", src: "image/pujasera.jpg", judul: "pujasera", lokasi: "Blok M Jakarta Selatan", tanggal: "'26 12 03", keterangan: "menelusuri pujasera hujan kali itu membeli bakmi jaksel dan susu..." }
     ];
     // ====================================================
 
-    const KUNCI = "galeriData2";
+    const KUNCI = "galeriData5"; // Ubah angka jadi 5 agar browser mengambil data terbaru
     const KUNCI_LAMA = "galeriTeks";
     const kemiringan = [-4, 3, -2, 4, -3, 2];
 
@@ -80,24 +83,23 @@
     const lbFoto = document.getElementById("lbFoto");
     const inputBanyak = document.getElementById("inputBanyak");
     const inputSatu = document.getElementById("inputSatu");
-    const items = [];            // semua foto di halaman
-    let aktif = 0;               // foto yang sedang dibuka di lightbox
-    let slotTujuan = null;       // foto yang mau diganti
+    const items = [];            
+    let aktif = 0;               
+    let slotTujuan = null;       
     let terakhirFokus = null;
     let nomorKartu = 0;
 
-    // ---------- Penyimpanan teks (localStorage) ----------
+    // ---------- Penyimpanan teks ----------
     function muatDaftar() {
         try {
             const mentah = localStorage.getItem(KUNCI);
             if (mentah) {
                 return JSON.parse(mentah).map((d) => {
                     const bawaan = DEFAULT.find((x) => x.id === d.id) || {};
-                    return { judul: "", lokasi: "", tanggal: "", ...bawaan, ...d, src: d.src || bawaan.src || "" };
+                    return { judul: "", lokasi: "", tanggal: "", keterangan: "", ...bawaan, ...d, src: d.src || bawaan.src || "" };
                 });
             }
         } catch (err) {}
-        // pertama kali (atau dari versi lama): pakai daftar bawaan
         const daftar = DEFAULT.map((d) => ({ ...d }));
         try {
             JSON.parse(localStorage.getItem(KUNCI_LAMA) || "[]")
@@ -113,12 +115,12 @@
                 judul: it.data.judul,
                 lokasi: it.data.lokasi,
                 tanggal: it.data.tanggal,
+                keterangan: it.data.keterangan || "",
                 src: it.adaBlob ? "" : it.data.src
             }))));
         } catch (err) {}
     }
 
-    // ---------- Penyimpanan foto (IndexedDB) ----------
     let dbJanji = null;
     function bukaDB() {
         if (!dbJanji) {
@@ -143,7 +145,6 @@
     const hapusBlob = (id) => dbJalankan("readwrite", (st) => st.delete(id)).catch(() => {});
     const ambilBlob = (id) => dbJalankan("readonly", (st) => st.get(id));
 
-    // ---------- Kartu polaroid ----------
     const ada = (i) => !!items[i] && !items[i].el.classList.contains("kosong");
 
     function buatKartu(data) {
@@ -168,12 +169,17 @@
         judulEl.textContent = data.judul;
         const lokasiEl = document.createElement("small");
         lokasiEl.textContent = data.lokasi;
-        tulisan.append(judulEl, lokasiEl);
+        
+        // Keterangan dibalikin ke kartu
+        const ketEl = document.createElement("p");
+        ketEl.className = "ket";
+        ketEl.textContent = data.keterangan || "";
+        tulisan.append(judulEl, lokasiEl, ketEl);
 
         b.append(bingkai, tulisan);
         dinding.insertBefore(b, tileTambah);
 
-        const item = { data, el: b, img, judulEl, lokasiEl, adaBlob: false, urlBlob: null };
+        const item = { data, el: b, img, judulEl, lokasiEl, ketEl, adaBlob: false, urlBlob: null };
         items.push(item);
 
         img.onload = () => b.classList.remove("kosong");
@@ -191,7 +197,6 @@
         return item;
     }
 
-    // kotak "+ Tambah foto" di ujung dinding
     const tileTambah = document.createElement("button");
     tileTambah.type = "button";
     tileTambah.className = "polaroid tambah";
@@ -200,7 +205,6 @@
     tileTambah.addEventListener("click", () => inputBanyak.click());
     dinding.append(tileTambah);
 
-    // ---------- Memasang foto ----------
     function pasangUrl(item, url) {
         if (item.urlBlob) URL.revokeObjectURL(item.urlBlob);
         item.urlBlob = url;
@@ -229,10 +233,9 @@
         const gambar = [...daftarFile].filter((f) => f.type.startsWith("image/"));
         const terpakai = new Set();
         gambar.forEach((file) => {
-            // isi kotak kosong dulu, kalau habis baru buat kotak baru
             let target = items.find((it) => it.el.classList.contains("kosong") && !terpakai.has(it));
             if (target) {
-                if (/^Judul foto \d+$/.test(target.data.judul)) {   // ganti teks contoh bawaan
+                if (/^Judul foto \d+$/.test(target.data.judul)) {
                     target.data.judul = judulDariFile(file);
                     target.data.lokasi = "";
                     target.data.tanggal = formatTanggal(file.lastModified);
@@ -271,7 +274,18 @@
         document.getElementById("lbJudul").textContent = f.judul;
         document.getElementById("lbLokasi").textContent = f.lokasi;
         document.getElementById("lbTanggal").textContent = f.tanggal;
+        
+        // Tampilkan keterangan di lightbox
+        const ket = document.getElementById("lbKet");
+        ket.value = f.keterangan || "";
+        aturTinggi(ket);
+        
         document.getElementById("lbHitung").textContent = (i + 1) + " / " + items.length;
+    }
+
+    function aturTinggi(el) {
+        el.style.height = "auto";
+        el.style.height = Math.min(el.scrollHeight, 120) + "px";
     }
 
     function buka(i, pemicu) {
@@ -309,7 +323,6 @@
         if (ada(aktif)) tampil(aktif); else pindah(1);
     }
 
-    // Ubah judul / lokasi / tanggal langsung di kotak foto besar
     [["lbJudul", "judul"], ["lbLokasi", "lokasi"], ["lbTanggal", "tanggal"]].forEach(([id, kunci]) => {
         const el = document.getElementById(id);
         el.addEventListener("input", () => {
@@ -334,6 +347,15 @@
         });
     });
 
+    // Simpan keterangan saat diketik
+    document.getElementById("lbKet").addEventListener("input", (e) => {
+        const item = items[aktif];
+        item.data.keterangan = e.target.value;
+        item.ketEl.textContent = e.target.value;
+        aturTinggi(e.target);
+        simpanDaftar();
+    });
+
     document.getElementById("lbGanti").addEventListener("click", () => {
         slotTujuan = items[aktif];
         inputSatu.click();
@@ -346,7 +368,7 @@
 
     document.addEventListener("keydown", (e) => {
         if (!lightbox.classList.contains("buka")) return;
-        if (e.target.isContentEditable) {          // sedang mengetik: jangan pindah foto
+        if (e.target.isContentEditable || e.target.tagName === "TEXTAREA") {          
             if (e.key === "Escape") e.target.blur();
             return;
         }
@@ -355,7 +377,6 @@
         if (e.key === "ArrowRight") pindah(1);
     });
 
-    // Geser jari di HP
     let awalX = 0;
     lightbox.addEventListener("touchstart", (e) => { awalX = e.touches[0].clientX; }, { passive: true });
     lightbox.addEventListener("touchend", (e) => {
@@ -363,7 +384,6 @@
         if (Math.abs(selisih) > 50) pindah(selisih > 0 ? -1 : 1);
     }, { passive: true });
 
-    // ---------- Mulai ----------
     muatDaftar().forEach(buatKartu);
     items.forEach((item) => {
         ambilBlob(item.data.id)
